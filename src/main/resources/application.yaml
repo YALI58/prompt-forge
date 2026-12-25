@@ -1,0 +1,25 @@
+# Prompt Forge 服务配置 · Java 17 / Spring Boot 4.1 / Spring AI 2.1 · 靶: 本机 JVM，LLM 端点 NIM
+server:
+  port: 9100
+
+spring:
+  application:
+    name: prompt-forge
+  ai:
+    openai:
+      # openai-java SDK 拼路径不带 /v1，OpenAI 兼容端点必须补全前缀
+      base-url: ${NIM_BASE_URL:https://integrate.api.nvidia.com/v1}
+      api-key: ${NIM_API_KEY:}
+      chat:
+        options:
+          model: ${NIM_MODEL:qwen/qwen4-35b-a3b}
+
+forge:
+  # 评估-优化循环上限（官方 evaluator-optimizer 无上限会无限递归——第一批修的就是它）
+  max-rounds: 5
+  # 总分(0-60)达到即 PASS；只信总分——实测子维度 ±1 抖动，精确值不参与终止判断
+  pass-threshold: 48
+  # 分数较上一轮倒退即停，final 取历史最高分版本
+  stop-on-regress: true
+  eval-temperature: 0.3
+  optimize-temperature: 0.7
