@@ -27,4 +27,19 @@ public class ForgeProperties {
 
     /** 改写器温度：适度创造性 */
     private double optimizeTemperature = 0.7;
+
+    /** 输入硬顶字符数（LLM10：防 token 爆炸） */
+    private int maxInputChars = 4000;
+
+    /** 每 IP 每小时 forge 次数 */
+    private int rateLimitPerIp = 10;
+
+    /** 全站每日 LLM 调用次数熔断线 */
+    private int dailyBudgetCalls = 600;
+
+    /** 单次 LLM 调用超时毫秒 */
+    private long llmTimeoutMs = 60000;
+
+    /** LLM 失败重试次数（指数退避），仍败标"引擎失灵"不再重试 */
+    private int llmRetry = 2;
 }

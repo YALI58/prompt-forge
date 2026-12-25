@@ -10,6 +10,7 @@
 package com.promptforge.core;
 
 import com.promptforge.config.ForgeProperties;
+import com.promptforge.guard.LlmCallException;
 import com.promptforge.web.ForgeReport;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -46,8 +47,17 @@ public class ForgeOrchestrator {
         String bestPrompt = rawPrompt;
 
         for (int round = 1; round <= props.getMaxRounds(); round++) {
-            String candidate = optimizer.optimize(currentPrompt, round, round == 1 ? null : currentEval);
-            PromptEvaluation eval = evaluator.evaluate(candidate);
+            String candidate;
+            PromptEvaluation eval;
+            try {
+                candidate = optimizer.optimize(currentPrompt, round, round == 1 ? null : currentEval);
+                eval = evaluator.evaluate(candidate);
+            } catch (LlmCallException e) {
+                // 引擎失灵（超时+退避重试仍败）：终止循环，final 保留已完成轮次的历史最优——绝不重试风暴
+                log.warn("[forge] 引擎失灵: {}", e.getMessage());
+                stopReason = "engine-down(" + e.getMessage() + ")";
+                break;
+            }
             rounds.add(new ForgeReport.Round(round, candidate, eval));
             log.info("[forge] round={} 分数 {}/60 ({}{})", round, eval.total(), eval.verdict(),
                     eval.total() < bestScore ? "，倒退" : "");
