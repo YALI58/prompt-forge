@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Forge · 测试台</title>
+<style>
+:root{
+  --ink:#1c2733; --sub:#5a6a7a; --line:#d4dce4; --bg:#f4f7fa; --card:#ffffff;
+  --ok:#2e7d4f; --bad:#b3402e; --spring:#c47f3d; --l4j:#5d8a66;
+}
+*{box-sizing:border-box;min-width:0}
+body{font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);
+  background:var(--bg);margin:0;padding:20px 16px 60px}
+.wrap{max-width:960px;margin:0 auto}
+h1{font-size:19px;margin:0 0 4px}
+.sub{color:var(--sub);font-size:12px;margin-bottom:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:18px}
+.panel h2{font-size:14px;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+input[type=text],select{border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;background:#fff}
+textarea{width:100%;min-height:74px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical}
+button{border:0;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer;background:var(--ink);color:#fff}
+button:hover{opacity:.88}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.err{color:var(--bad);font-size:12px;min-height:16px;margin:2px 0 8px;white-space:pre-wrap;word-break:break-word}
+.hint{color:var(--sub);font-size:12px}
+/* 评分曲线：逐轮分数条 */
+.curve{display:flex;align-items:flex-end;gap:6px;height:90px;margin:8px 0 4px}
+.cbar{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.cbar .col{width:100%;border-radius:3px 3px 0 0;background:var(--spring);transition:height .4s ease}
+.cbar .lab{font-size:11px;color:var(--sub);white-space:nowrap}
+.cbar .val{font-size:11px;font-variant-numeric:tabular-nums}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin:6px 0}
+.stats b{font-variant-numeric:tabular-nums}
+.final{background:var(--bg);border-radius:6px;padding:10px 12px;white-space:pre-wrap;font-size:13px;
+  max-height:260px;overflow:auto;margin-top:8px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;color:#fff;margin-left:8px}
+table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #e2e8ee;padding:5px 8px;text-align:left}
+th{background:var(--bg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Prompt Forge · 测试台</h1>
+  <div class="sub">evaluator-optimizer 提示词优化 Agent · 六维评分曲线 · 场景路由 · 盲评竞技场 · 双框架对跑</div>
+
+  <div class="panel">
+    <h2>① 单条优化（/forge/run）</h2>
+    <textarea id="prompt" placeholder="输入你的烂 prompt，例如：帮我写个爬虫">帮我写个爬虫</textarea>
+    <div class="row">
+      <select id="chain">
+        <option value="spring">spring 链</option>
+        <option value="l4j">langchain4j 链</option>
+        <option value="dual">双链对跑</option>
+      </select>
+      <button id="btnRun">优化</button>
+      <span class="hint" id="runHint"></span>
+    </div>
+    <div class="err" id="runErr"></div>
+    <div id="runOut"></div>
+  </div>
+
+  <div class="panel">
+    <h2>② 竞技场盲评（/forge/arena）</h2>
+    <div class="row">
+      <button id="btnArena" class="ghost">一键竞技场（forge → judge）</button>
+      <span class="hint">judge 不见来源标签，AB/BA 双轮防位置偏差</span>
+    </div>
+    <div class="err" id="arenaErr"></div>
+    <div id="arenaOut"></div>
+  </div>
+
+  <div class="panel">
+    <h2>③ 金标跑批（/forge/batch）</h2>
+    <div class="row">
+      <button id="btnBatch" class="ghost">跑 10 条金标集</button>
+      <span class="hint">串行约 8-10 分钟，页面保持打开即可</span>
+    </div>
+    <div class="err" id="batchErr"></div>
+    <div id="batchOut"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const BASE = location.origin + '/forge';
+// 渲染铁律（安全清单 LLM05）：LLM/用户内容一律 textContent，永不 innerHTML 注入
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+async function api(path, body) {
+  const res = await fetch(BASE + path, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body || {})
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || ('HTTP ' + res.status));
+  return json;
+}
+
+function renderReport(host, report, dualMode) {
+  host.innerHTML = '';
+  const items = dualMode ? [report.spring, report.l4j] : [report];
+  for (const r of items) {
+    const box = el('div');
+    const title = el('h3', null, r.chain + ' 链');
+    box.appendChild(title);
+    const stats = el('div', 'stats');
+    stats.appendChild(el('span')).textContent = '场景: ';
+    stats.appendChild(el('b', null, r.scenario));
+    stats.appendChild(el('span')).textContent = ' 原始: ';
+    stats.appendChild(el('b', null, String(r.originalScore)));
+    stats.appendChild(el('span')).textContent = ' → 最终: ';
+    stats.appendChild(el('b', null, String(r.finalScore)));
+    stats.appendChild(el('span')).textContent = ' (+' + r.improvedBy + ')';
+    box.appendChild(stats);
+    // 评分曲线：原始分 + 逐轮分
+    const curve = el('div', 'curve');
+    const pts = [[ '原始', r.originalScore ]].concat(r.rounds.map(rd => [ 'R' + rd.round, rd.evaluation.total ]));
+    for (const [lab, v] of pts) {
+      const bar = el('div', 'cbar');
+      const col = el('div', 'col');
+      col.style.height = Math.max(4, Math.round(v / 60 * 70)) + 'px';
+      bar.appendChild(el('div', 'val', String(v)));
+      bar.appendChild(col);
+      bar.appendChild(el('div', 'lab', lab));
+      curve.appendChild(bar);
+    }
+    box.appendChild(curve);
+    box.appendChild(el('div', 'hint', 'stop: ' + r.stopReason + ' · ' + Math.round(r.elapsedMs / 1000) + 's'));
+    box.appendChild(el('div', 'hint', '最终 prompt（textContent 渲染）:'));
+    box.appendChild(el('div', 'final', r.finalPrompt));
+    host.appendChild(box);
+  }
+}
+
+$('btnRun').addEventListener('click', async () => {
+  const btn = $('btnRun');
+  btn.disabled = true; $('runErr').textContent = ''; $('runOut').innerHTML = '';
+  $('runHint').textContent = '优化中…（每轮约 20-60s）';
+  try {
+    const chain = $('chain').value;
+    const data = await api('/run', { prompt: $('prompt').value, chain });
+    renderReport($('runOut'), data, chain === 'dual');
+    $('runHint').textContent = '完成';
+  } catch (e) { $('runErr').textContent = e.message; $('runHint').textContent = ''; }
+  btn.disabled = false;
+});
+
+$('btnArena').addEventListener('click', async () => {
+  const btn = $('btnArena');
+  btn.disabled = true; $('arenaErr').textContent = ''; $('arenaOut').innerHTML = '';
+  try {
+    const data = await api('/arena', { prompt: $('prompt').value });
+    const host = $('arenaOut');
+    const a = data.arena;
+    const verdict = el('div', 'stats');
+    verdict.appendChild(el('span')).textContent = 'judge 判定: ';
+    verdict.appendChild(el('b', null, a.winner === 'optimized' ? '优化版胜' : a.winner === 'original' ? '原版胜' : '平局'));
+    host.appendChild(verdict);
+    host.appendChild(el('div', 'hint', '理由: ' + a.reason));
+    for (const v of a.rounds) {
+      host.appendChild(el('div', 'hint', v.order + ' 轮: ' + v.winner));
+    }
+    renderReport(host, data.forgeReport, false);
+  } catch (e) { $('arenaErr').textContent = e.message; }
+  btn.disabled = false;
+});
+
+$('btnBatch').addEventListener('click', async () => {
+  const btn = $('btnBatch');
+  btn.disabled = true; $('batchErr').textContent = ''; $('batchOut').innerHTML = '';
+  try {
+    const data = await api('/batch', {});
+    const host = $('batchOut');
+    const s = data.summary;
+    const stats = el('div', 'stats');
+    stats.appendChild(el('span')).textContent = 'passRate: ';
+    stats.appendChild(el('b', null, s.passRate + '%'));
+    stats.appendChild(el('span')).textContent = ' 平均分差: ';
+    stats.appendChild(el('b', null, String(s.avgImprovement)));
+    stats.appendChild(el('span')).textContent = ' 路由命中: ';
+    stats.appendChild(el('b', null, s.scenarioRouted + '%'));
+    host.appendChild(stats);
+    const table = el('table');
+    const head = table.createTHead().insertRow();
+    for (const h of ['id', 'prompt', '场景', '期望', '原始', '最终', '分差', '轮数', 'stop']) head.appendChild(el('th', null, h));
+    const body = table.createTBody();
+    for (const it of data.items) {
+      const row = body.insertRow();
+      for (const v of [it.id, it.prompt, it.scenario, it.expectScenario, it.originalScore, it.finalScore, it.improvedBy, it.rounds, it.stopReason]) {
+        row.appendChild(el('td', null, String(v)));
+      }
+    }
+    host.appendChild(table);
+  } catch (e) { $('batchErr').textContent = e.message; }
+  btn.disabled = false;
+});
+</script>
+</body>
+</html>

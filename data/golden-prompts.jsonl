@@ -1,0 +1,14 @@
+# Prompt Forge 金标 prompt 集：10 条烂 prompt，覆盖四场景
+# 每条 = 一个"写 prompt 靠感觉"的真实用户会敲进去的原话
+# 判定指标：优化前后分差（improvedBy）、是否达阈值（passRate）、场景路由正确性
+
+{"id":"c1","prompt":"帮我写个爬虫","expectScenario":"code"}
+{"id":"c2","prompt":"写个Java单例类","expectScenario":"code"}
+{"id":"c3","prompt":"帮我看看我的代码有什么问题","expectScenario":"code"}
+{"id":"s1","prompt":"整理个周报","expectScenario":"structured"}
+{"id":"s2","prompt":"把{{商品列表}}做成表格给我的老板看","expectScenario":"structured"}
+{"id":"e1","prompt":"写个产品发布文案","expectScenario":"creative"}
+{"id":"e2","prompt":"给我的公众号写篇文章","expectScenario":"creative"}
+{"id":"q1","prompt":"这个方案可行吗","expectScenario":"qa"}
+{"id":"q2","prompt":"数据库索引怎么优化","expectScenario":"qa"}
+{"id":"q3","prompt":"帮我分析下竞品","expectScenario":"qa"}
