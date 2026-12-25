@@ -9,17 +9,21 @@ import com.promptforge.core.PromptEvaluation;
 import java.util.List;
 
 public record ForgeReport(String originalPrompt,
+                          String scenario,
                           int originalScore,
+                          double originalWeightedScore,
                           List<Round> rounds,
                           String finalPrompt,
                           int finalScore,
+                          double finalWeightedScore,
                           int improvedBy,
                           String stopReason,
                           long elapsedMs) {
 
-    /** 单轮记录：改写后的 prompt + 对它的评估 */
+    /** 单轮记录：改写后的 prompt + 六维评估 + 场景加权分 */
     public record Round(int round,
                         String prompt,
-                        PromptEvaluation evaluation) {
+                        PromptEvaluation evaluation,
+                        double weightedScore) {
     }
 }

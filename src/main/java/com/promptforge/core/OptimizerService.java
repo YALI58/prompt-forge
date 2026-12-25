@@ -48,10 +48,12 @@ public class OptimizerService {
      * @param round       当前轮次（1 起）
      * @param evalSummary 上一轮评估的结构化摘要（首轮为 null）
      */
-    public String optimize(String originalPrompt, Integer round, PromptEvaluation evalSummary) {
+    public String optimize(String originalPrompt, Integer round, PromptEvaluation evalSummary, String strategyHint) {
+        String base = (strategyHint == null || strategyHint.isBlank()) ? originalPrompt
+                : "【场景策略】" + strategyHint + "\n\n【原始提示词】\n" + originalPrompt;
         String user = (round == null || round <= 1)
-                ? originalPrompt
-                : originalPrompt
+                ? base
+                : base
                         + "\n\n--- 上一轮评估（总分 " + evalSummary.total() + "/60，最弱维度: "
                         + evalSummary.weakestDimension() + "）---\n"
                         + evalSummary.feedback() + "\n各维度分: " + evalSummary.dimensions()
