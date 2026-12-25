@@ -35,24 +35,33 @@ public class ForgeController {
     }
 
     @PostMapping("/run")
-    public ForgeReport run(@RequestBody RunRequest request, HttpServletRequest http) {
+    public Object run(@RequestBody RunRequest request, HttpServletRequest http) {
         if (request == null || request.prompt() == null || request.prompt().isBlank()) {
             throw new IllegalArgumentException("prompt 不能为空");
         }
         if (request.prompt().length() > props.getMaxInputChars()) {
             throw new IllegalArgumentException("输入超过 " + props.getMaxInputChars() + " 字上限");
         }
-        // LLM10 五层闸：预估调用数取「至少完整跑一轮」的最小需求 3
-        // （基线评估 + 优化 + 评估）。用最坏情况 maxRounds*2+1 会把低预算配置直接打死，
-        // 拒收语义错误——预算不足应表现为跑批中途正常停止，而非入口 503
-        int estimated = 3;
+        String chain = request.chain() == null || request.chain().isBlank() ? "spring" : request.chain().trim();
+        boolean dual = "dual".equals(chain);
+        // LLM10 五层闸：预估调用数按实际要跑的链数放大（dual 双跑烧双倍额度）
+        int estimated = dual ? 6 : 3;
         guard.tryAcquire(clientIp(http), estimated);
         try {
-            return orchestrator.forge(request.prompt());
+            if (dual) {
+                return new DualForgeReport(
+                        orchestrator.forge(request.prompt(), "spring"),
+                        orchestrator.forge(request.prompt(), "l4j"));
+            }
+            return orchestrator.forge(request.prompt(), chain);
         } catch (RuntimeException e) {
             guard.refund(estimated);
             throw e;
         }
+    }
+
+    /** 双链对跑报告：同一 prompt 在两个框架网关上的完整结果 */
+    public record DualForgeReport(ForgeReport spring, ForgeReport l4j) {
     }
 
     private static String clientIp(HttpServletRequest http) {
@@ -78,6 +87,6 @@ public class ForgeController {
         return Map.of("status", "ok", "service", "prompt-forge");
     }
 
-    public record RunRequest(String prompt) {
+    public record RunRequest(String prompt, String chain) {
     }
 }

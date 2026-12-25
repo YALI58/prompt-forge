@@ -42,4 +42,14 @@ public class ForgeProperties {
 
     /** LLM 失败重试次数（指数退避），仍败标"引擎失灵"不再重试 */
     private int llmRetry = 2;
+
+    /** LangChain4j 链配置（NIM OpenAI 兼容端点，baseUrl 必须带 /v1） */
+    private L4j l4j = new L4j();
+
+    @lombok.Data
+    public static class L4j {
+        private String baseUrl = "https://integrate.api.nvidia.com/v1";
+        private String apiKey = "";
+        private String model = "qwen/qwen4-35b-a3b";
+    }
 }

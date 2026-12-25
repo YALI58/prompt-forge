@@ -8,13 +8,9 @@
 package com.promptforge.core;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.client.ChatClient;
 import com.promptforge.config.ForgeProperties;
-import com.promptforge.guard.LlmCaller;
-import org.springframework.stereotype.Service;
 
 @Slf4j
-@Service
 public class OptimizerService {
 
     private static final String OPTIMIZE_SYSTEM = """
@@ -36,10 +32,10 @@ public class OptimizerService {
             ## 反馈条款
             评估反馈会指出当前版本的弱维度和缺陷，下一版必须针对性补强；已达标维度保持，不要推倒重来。""";
 
-    private final LlmCaller llm;
+    private final LlmGateway llm;
     private final ForgeProperties props;
 
-    public OptimizerService(LlmCaller llm, ForgeProperties props) {
+    public OptimizerService(LlmGateway llm, ForgeProperties props) {
         this.llm = llm;
         this.props = props;
     }

@@ -36,7 +36,7 @@ public class ArenaController {
             original = request.original();
             optimized = request.optimized();
         } else if (request.prompt() != null && !request.prompt().isBlank()) {
-            report = orchestrator.forge(request.prompt());
+            report = orchestrator.forge(request.prompt(), "spring");
             original = report.originalPrompt();
             optimized = report.finalPrompt();
         } else {

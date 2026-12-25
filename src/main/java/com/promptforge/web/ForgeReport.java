@@ -9,6 +9,7 @@ import com.promptforge.core.PromptEvaluation;
 import java.util.List;
 
 public record ForgeReport(String originalPrompt,
+                          String chain,
                           String scenario,
                           int originalScore,
                           double originalWeightedScore,

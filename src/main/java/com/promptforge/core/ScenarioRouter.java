@@ -5,12 +5,9 @@
  */
 package com.promptforge.core;
 
-import com.promptforge.guard.LlmCaller;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 @Slf4j
-@Service
 public class ScenarioRouter {
 
     private static final String ROUTE_SYSTEM = """
@@ -21,9 +18,9 @@ public class ScenarioRouter {
             - qa：咨询/问答/分析类任务
             只输出一个类别单词，不要解释。""";
 
-    private final LlmCaller llm;
+    private final LlmGateway llm;
 
-    public ScenarioRouter(LlmCaller llm) {
+    public ScenarioRouter(LlmGateway llm) {
         this.llm = llm;
     }
 

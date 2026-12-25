@@ -6,12 +6,9 @@
 package com.promptforge.core;
 
 import com.promptforge.config.ForgeProperties;
-import com.promptforge.guard.LlmCaller;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 @Slf4j
-@Service
 public class EvaluatorService {
 
     private static final String EVAL_SYSTEM = """
@@ -28,10 +25,10 @@ public class EvaluatorService {
             {"total":0-60整数,"clarity":n,"completeness":n,"executability":n,"constraints":n,"robustness":n,"outputDiscipline":n,"verdict":"PASS"或"NEEDS_IMPROVEMENT","feedback":"不超过40字的一句话，指出最弱维度和最该补什么"}
             total 必须等于六个维度之和。""";
 
-    private final LlmCaller llm;
+    private final LlmGateway llm;
     private final ForgeProperties props;
 
-    public EvaluatorService(LlmCaller llm, ForgeProperties props) {
+    public EvaluatorService(LlmGateway llm, ForgeProperties props) {
         this.llm = llm;
         this.props = props;
     }

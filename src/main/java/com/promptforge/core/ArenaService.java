@@ -9,7 +9,7 @@
 package com.promptforge.core;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.promptforge.guard.LlmCaller;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -23,10 +23,10 @@ public class ArenaService {
             严格只输出一个 JSON：{"winner":"A"或"B"或"tie","reason":"不超过30字"}
             质量相当就输出 tie，不要强行分胜负。""";
 
-    private final LlmCaller llm;
+    private final SpringAiLlmGateway llm;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public ArenaService(LlmCaller llm) {
+    public ArenaService(SpringAiLlmGateway llm) {
         this.llm = llm;
     }
 

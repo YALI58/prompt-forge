@@ -23,21 +23,25 @@ import java.util.List;
 @Service
 public class ForgeOrchestrator {
 
-    private final EvaluatorService evaluator;
-    private final OptimizerService optimizer;
-    private final ScenarioRouter router;
+    private final LlmGatewayRegistry registry;
     private final ForgeProperties props;
 
-    public ForgeOrchestrator(EvaluatorService evaluator, OptimizerService optimizer,
-                             ScenarioRouter router, ForgeProperties props) {
-        this.evaluator = evaluator;
-        this.optimizer = optimizer;
-        this.router = router;
+    public ForgeOrchestrator(LlmGatewayRegistry registry, ForgeProperties props) {
+        this.registry = registry;
         this.props = props;
     }
 
-    public ForgeReport forge(String rawPrompt) {
+    /**
+     * @param chain "spring" 或 "l4j"——同一业务代码跑在两个框架的网关上，
+     *              双跑对账时变量只剩框架调用方式本身
+     */
+    public ForgeReport forge(String rawPrompt, String chain) {
         long t0 = System.currentTimeMillis();
+        LlmGateway gateway = registry.get(chain);
+        EvaluatorService evaluator = new EvaluatorService(gateway, props);
+        OptimizerService optimizer = new OptimizerService(gateway, props);
+        ScenarioRouter router = new ScenarioRouter(gateway);
+
         Scenario scenario = router.route(rawPrompt);
 
         PromptEvaluation originalEval = evaluator.evaluate(rawPrompt);
@@ -91,7 +95,7 @@ public class ForgeOrchestrator {
         log.info("[forge] 结束: {} 轮, {} → {}/60 (加权 +{}), 原因: {}",
                 rounds.size(), originalEval.total(), bestRaw, improvedBy, stopReason);
 
-        return new ForgeReport(rawPrompt, scenario.code(), originalEval.total(), originalWeighted,
+        return new ForgeReport(rawPrompt, chain, scenario.code(), originalEval.total(), originalWeighted,
                 List.copyOf(rounds), bestPrompt, bestRaw, bestWeighted, (int) Math.round(improvedBy),
                 stopReason, System.currentTimeMillis() - t0);
     }
